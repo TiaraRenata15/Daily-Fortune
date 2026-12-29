@@ -1,0 +1,1055 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Kartu Harian | Daily Fortune &amp; Modern Tarot</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,600;0,700;1,600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js" defer></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js" defer></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/ScrollTrigger.min.js" defer></script>
+  <style>
+    :root {
+      --bg-base: #0D0B18;
+      --bg-surface: #161329;
+      --accent: #E6C27A;
+      --accent-dark: #161108;
+      --text-main: #F8FAFC;
+      --text-muted: #CBD5E1;
+      --border-soft: rgba(248, 250, 252, 0.14);
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html {
+      scroll-behavior: smooth;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background-color: var(--bg-base);
+      background-image:
+        radial-gradient(circle at 15% 12%, rgba(46, 27, 78, 0.65), transparent 45%),
+        radial-gradient(circle at 85% 82%, rgba(19, 35, 71, 0.72), transparent 48%);
+      color: var(--text-main);
+      font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+      overflow-x: hidden;
+    }
+
+    .font-display {
+      font-family: 'Playfair Display', Georgia, serif;
+    }
+
+    /* Subtle non-blocking grain overlay */
+    .grain-layer {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 0;
+      opacity: 0.04;
+      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+    }
+
+    /* Glassmorphism capped to 2 key panel types */
+    .glass-panel {
+      background: rgba(22, 19, 41, 0.72);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid var(--border-soft);
+    }
+
+    .solid-surface {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-soft);
+    }
+
+    button, a, select, input {
+      font-family: inherit;
+    }
+
+    button, a[href], select, label[for] {
+      cursor: pointer;
+    }
+
+    button:disabled {
+      cursor: not-allowed;
+      opacity: 0.55;
+    }
+
+    button:focus-visible,
+    a:focus-visible,
+    input:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 3px;
+    }
+
+    .tap-target {
+      min-height: 44px;
+      min-width: 44px;
+    }
+
+    .split-char {
+      display: inline-block;
+      will-change: transform, opacity;
+    }
+
+    @keyframes gentleSpin {
+      0%, 100% { transform: rotate(-4deg) translateY(0px); }
+      50% { transform: rotate(4deg) translateY(-6px); }
+    }
+
+    .hero-card-float {
+      animation: gentleSpin 7s ease-in-out infinite;
+    }
+
+    .marquee-wrap {
+      overflow: hidden;
+      border-top: 1px solid var(--border-soft);
+      border-bottom: 1px solid var(--border-soft);
+      background: rgba(13, 11, 24, 0.65);
+    }
+
+    .marquee-track {
+      display: flex;
+      width: max-content;
+      animation: marqueeMove 30s linear infinite;
+    }
+
+    .marquee-track.paused {
+      animation-play-state: paused;
+    }
+
+    @keyframes marqueeMove {
+      0% { transform: translateX(0); }
+      100% { transform: translateX(-50%); }
+    }
+
+    .tarot-slot {
+      perspective: 900px;
+    }
+
+    .tarot-inner {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 2 / 3;
+      transform-style: preserve-3d;
+      transition: transform 0.65s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .tarot-inner.flipped {
+      transform: rotateY(180deg);
+    }
+
+    .tarot-face {
+      position: absolute;
+      inset: 0;
+      backface-visibility: hidden;
+      -webkit-backface-visibility: hidden;
+      border-radius: 14px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .tarot-back {
+      background: #1B1633;
+      border: 1.5px solid rgba(230, 194, 122, 0.45);
+      color: var(--accent);
+    }
+
+    .tarot-front {
+      background: #120E24;
+      border: 1.5px solid var(--accent);
+      color: #F8F5F0;
+      transform: rotateY(180deg);
+      padding: 10px;
+      text-align: center;
+    }
+
+    /* 9:16 Export Card Skins */
+    .export-card {
+      width: 100%;
+      max-width: 340px;
+      aspect-ratio: 9 / 16;
+      margin: 0 auto;
+      position: relative;
+      border-radius: 20px;
+      padding: 28px 24px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      overflow: hidden;
+    }
+
+    .skin-mystic {
+      background: linear-gradient(165deg, #17122E 0%, #120E24 55%, #0D0B18 100%);
+      color: #F8F5F0;
+      border: 1.5px solid #E6C27A;
+    }
+
+    .skin-mystic .card-muted { color: #DDD6C9; }
+    .skin-mystic .card-divider { border-color: rgba(230, 194, 122, 0.35); }
+    .skin-mystic .card-accent { color: #E6C27A; }
+    .skin-mystic .icon-frame {
+      border: 1px solid rgba(230, 194, 122, 0.45);
+      background: rgba(230, 194, 122, 0.08);
+      color: #E6C27A;
+    }
+
+    .skin-pastel {
+      background: linear-gradient(165deg, #FFD1DC 0%, #E7DDF4 52%, #C7E9FB 100%);
+      color: #2D1E3E;
+      border: 1.5px solid #2D1E3E;
+    }
+
+    .skin-pastel .card-muted { color: #4A3563; }
+    .skin-pastel .card-divider { border-color: rgba(45, 30, 62, 0.25); }
+    .skin-pastel .card-accent { color: #2D1E3E; }
+    .skin-pastel .icon-frame {
+      border: 1px solid rgba(45, 30, 62, 0.35);
+      background: rgba(255, 255, 255, 0.45);
+      color: #2D1E3E;
+    }
+
+    .skin-retro {
+      background: #F5F2EB;
+      color: #1A1A1A;
+      border: 2px dashed #1A1A1A;
+      border-radius: 8px;
+      font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
+    }
+
+    .skin-retro .card-muted { color: #3A3A3A; }
+    .skin-retro .card-divider { border-color: rgba(26, 26, 26, 0.35); border-style: dashed; }
+    .skin-retro .card-accent { color: #2563EB; }
+    .skin-retro .icon-frame {
+      border: 1.5px solid #1A1A1A;
+      background: #FFFFFF;
+      color: #2563EB;
+    }
+
+    .view-section {
+      display: none;
+    }
+
+    .view-section.active {
+      display: block;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+      }
+      .marquee-track {
+        animation: none !important;
+      }
+      .hero-card-float {
+        animation: none !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="grain-layer" aria-hidden="true"></div>
+
+  <div class="relative z-10 min-h-screen flex flex-col">
+    <header class="w-full max-w-5xl mx-auto px-5 py-5 flex items-center justify-between">
+      <a href="#top" id="brandHome" class="font-display text-xl font-bold tracking-tight text-[#F8FAFC] tap-target inline-flex items-center">
+        Kartu Harian
+      </a>
+      <nav aria-label="Navigasi utama" class="flex items-center gap-3">
+        <a href="#fitur" class="text-sm text-[#CBD5E1] hover:text-[#F8FAFC] px-2 py-2 tap-target inline-flex items-center">
+          Fitur
+        </a>
+        <button type="button" id="navStartBtn" class="bg-[#E6C27A] text-[#161108] font-semibold text-sm px-4 py-2 rounded-lg tap-target hover:bg-[#f0cf8c] transition-colors">
+          Tarik Kartu
+        </button>
+      </nav>
+    </header>
+
+    <main id="top" class="flex-1 w-full">
+      <!-- LANDING VIEW -->
+      <section id="view-landing" class="view-section active">
+        <div class="max-w-5xl mx-auto px-5 pt-6 pb-12">
+          <div class="grid grid-cols-1 md:grid-cols-12 gap-8 items-center">
+            <div class="md:col-span-7 text-left">
+              <p class="text-sm font-semibold text-[#E6C27A] mb-3">
+                22 Major Arcana Modern
+              </p>
+              <h1 id="heroTitle" class="font-display text-4xl sm:text-5xl md:text-6xl font-bold leading-tight text-[#F8FAFC] mb-5">
+                Baca energi harimu dalam satu kartu tarot
+              </h1>
+              <p class="text-base sm:text-lg text-[#CBD5E1] max-w-xl leading-relaxed mb-7">
+                Tulis nama panggilan, pilih suasana hati, jawab satu pertanyaan santai, lalu buka kartu harianmu. Hasilnya bisa langsung diubah gayanya dan diunduh dalam ukuran Story 9:16.
+              </p>
+              <div class="flex flex-wrap items-center gap-4">
+                <button type="button" id="heroStartBtn" class="bg-[#E6C27A] text-[#161108] font-bold text-base px-6 py-3 rounded-lg tap-target hover:bg-[#f0cf8c] transition-colors">
+                  Mulai Tarik Kartu
+                </button>
+                <a href="#fitur" class="border border-[#F8FAFC]/30 text-[#F8FAFC] font-medium text-base px-5 py-3 rounded-lg tap-target inline-flex items-center hover:border-[#E6C27A] transition-colors">
+                  Lihat Isi Kartu
+                </a>
+              </div>
+            </div>
+
+            <div class="md:col-span-5 flex justify-center">
+              <div class="hero-card-float w-56 sm:w-64 aspect-[2/3] rounded-2xl bg-[#120E24] border-2 border-[#E6C27A] p-5 flex flex-col items-center justify-between text-center">
+                <span class="text-xs font-semibold tracking-widest text-[#E6C27A]">XVII</span>
+                <div class="w-24 h-24 rounded-full border border-[#E6C27A]/50 bg-[#E6C27A]/10 flex items-center justify-center text-[#E6C27A]">
+                  <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+                    <path d="M12 2L14.5 9.5L22 12L14.5 14.5L12 22L9.5 14.5L2 12L9.5 9.5L12 2Z"/>
+                  </svg>
+                </div>
+                <div>
+                  <p class="font-display text-2xl font-bold text-[#F8F5F0]">The Star</p>
+                  <p class="text-xs text-[#CBD5E1] mt-1">Quiet Hope &amp; Clarity</p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Continuous Marquee -->
+        <div class="marquee-wrap py-3">
+          <div class="overflow-hidden">
+            <div id="marqueeTrack" class="marquee-track">
+              <span class="font-display text-2xl sm:text-3xl text-[#CBD5E1] whitespace-nowrap px-6">Main Character Energy</span>
+              <span class="text-[#E6C27A] text-xl px-2" aria-hidden="true">/</span>
+              <span class="font-display text-2xl sm:text-3xl text-[#CBD5E1] whitespace-nowrap px-6">New Beginnings</span>
+              <span class="text-[#E6C27A] text-xl px-2" aria-hidden="true">/</span>
+              <span class="font-display text-2xl sm:text-3xl text-[#CBD5E1] whitespace-nowrap px-6">Trust Your Pace</span>
+              <span class="text-[#E6C27A] text-xl px-2" aria-hidden="true">/</span>
+              <span class="font-display text-2xl sm:text-3xl text-[#CBD5E1] whitespace-nowrap px-6">Rest Over Overthinking</span>
+              <span class="text-[#E6C27A] text-xl px-2" aria-hidden="true">/</span>
+              <span class="font-display text-2xl sm:text-3xl text-[#CBD5E1] whitespace-nowrap px-6">Main Character Energy</span>
+              <span class="text-[#E6C27A] text-xl px-2" aria-hidden="true">/</span>
+              <span class="font-display text-2xl sm:text-3xl text-[#CBD5E1] whitespace-nowrap px-6">New Beginnings</span>
+              <span class="text-[#E6C27A] text-xl px-2" aria-hidden="true">/</span>
+              <span class="font-display text-2xl sm:text-3xl text-[#CBD5E1] whitespace-nowrap px-6">Trust Your Pace</span>
+              <span class="text-[#E6C27A] text-xl px-2" aria-hidden="true">/</span>
+              <span class="font-display text-2xl sm:text-3xl text-[#CBD5E1] whitespace-nowrap px-6">Rest Over Overthinking</span>
+              <span class="text-[#E6C27A] text-xl px-2" aria-hidden="true">/</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Bento Grid Features -->
+        <section id="fitur" class="max-w-5xl mx-auto px-5 py-14">
+          <div class="mb-8">
+            <h2 class="scramble-title font-display text-3xl sm:text-4xl font-bold text-[#F8FAFC]" data-text="Apa yang kamu dapat hari ini">
+              Apa yang kamu dapat hari ini
+            </h2>
+            <p class="text-[#CBD5E1] mt-2">
+              Semua berjalan di perangkatmu tanpa login dan tanpa menyimpan data ke server.
+            </p>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-5">
+            <div class="solid-surface rounded-2xl p-7 md:col-span-2 md:row-span-2 flex flex-col justify-between">
+              <div>
+                <p class="text-xs font-semibold text-[#E6C27A] mb-3">Fitur Utama</p>
+                <h3 class="font-display text-2xl sm:text-3xl font-bold text-[#F8FAFC] mb-3">
+                  22 Kartu Major Arcana dengan pesan penyemangat modern
+                </h3>
+                <p class="text-[#CBD5E1] leading-relaxed mb-6">
+                  Setiap kartu memiliki makna yang sudah diadaptasi untuk keseharian anak muda. Kartu seperti Death dibaca sebagai awal baru dan transformasi, sedangkan The Devil menjadi pengingat untuk berhenti sejenak dari overthinking.
+                </p>
+              </div>
+              <div class="flex flex-wrap items-center gap-3">
+                <button type="button" id="bentoStartBtn" class="bg-[#E6C27A] text-[#161108] font-semibold px-5 py-3 rounded-lg tap-target hover:bg-[#f0cf8c] transition-colors">
+                  Coba Tarik Satu Kartu
+                </button>
+                <span class="text-sm text-[#CBD5E1]">Konsisten per hari berdasarkan namamu</span>
+              </div>
+            </div>
+
+            <div class="solid-surface rounded-2xl p-6">
+              <p class="text-xs font-semibold text-[#E6C27A] mb-2">Kustomisasi</p>
+              <h3 class="font-display text-xl font-bold text-[#F8FAFC] mb-2">
+                3 Tema Kartu Siap Unduh
+              </h3>
+              <p class="text-sm text-[#CBD5E1] leading-relaxed">
+                Pilih tampilan Mystic Dark, Dreamy Pastel, atau Retro Receipt sebelum menyimpan gambar Story 9:16.
+              </p>
+            </div>
+
+            <div class="solid-surface rounded-2xl p-6">
+              <p class="text-xs font-semibold text-[#E6C27A] mb-2">Personalisasi</p>
+              <h3 class="font-display text-xl font-bold text-[#F8FAFC] mb-2">
+                Nama, Mood, dan Stiker
+              </h3>
+              <p class="text-sm text-[#CBD5E1] leading-relaxed">
+                Nama panggilan dan emoji suasana hati langsung tercetak di kartu beserta stiker sudut pilihanmu.
+              </p>
+            </div>
+          </div>
+        </section>
+      </section>
+
+      <!-- INTERACTIVE FLOW CONTAINER -->
+      <section id="view-flow" class="view-section max-w-md mx-auto px-4 pt-4 pb-16">
+        <div class="mb-5 flex items-center justify-between">
+          <button type="button" id="backBtn" class="text-sm font-medium text-[#CBD5E1] hover:text-[#F8FAFC] px-2 py-2 tap-target">
+            Kembali
+          </button>
+          <p id="stepIndicator" class="text-xs font-semibold text-[#E6C27A]">
+            Langkah 1 dari 3
+          </p>
+        </div>
+
+        <!-- STEP 1: PERSONAL INPUT -->
+        <div id="step-1" class="glass-panel rounded-2xl p-6">
+          <h2 class="scramble-title font-display text-2xl sm:text-3xl font-bold text-[#F8FAFC] mb-2" data-text="Kenalan dulu sebentar">
+            Kenalan dulu sebentar
+          </h2>
+          <p class="text-sm text-[#CBD5E1] mb-6">
+            Nama dan suasana hatimu menentukan energi kartu hari ini.
+          </p>
+
+          <form id="personalForm" novalidate>
+            <div class="mb-6">
+              <label for="nicknameInput" class="block text-sm font-semibold text-[#F8FAFC] mb-2">
+                Nama panggilan
+              </label>
+              <input
+                type="text"
+                id="nicknameInput"
+                name="nickname"
+                maxlength="24"
+                placeholder="Contoh: Aurora"
+                class="w-full px-4 py-3 rounded-lg bg-[#0D0B18] border border-[#F8FAFC]/25 text-[#F8FAFC] placeholder-[#94A3B8] tap-target"
+                required
+              >
+              <p id="nameError" class="text-sm text-[#FCA5A5] mt-2 hidden" role="alert">
+                Tulis nama panggilan dulu agar kartumu bisa dipersonalisasi.
+              </p>
+            </div>
+
+            <fieldset class="mb-6">
+              <legend class="text-sm font-semibold text-[#F8FAFC] mb-3">
+                Suasana hati hari ini
+              </legend>
+              <div id="moodGrid" class="grid grid-cols-4 gap-2.5"></div>
+              <p id="moodError" class="text-sm text-[#FCA5A5] mt-2 hidden" role="alert">
+                Pilih satu emoji yang paling mewakili perasaanmu.
+              </p>
+            </fieldset>
+
+            <button type="submit" class="w-full bg-[#E6C27A] text-[#161108] font-bold py-3 rounded-lg tap-target hover:bg-[#f0cf8c] transition-colors">
+              Lanjut ke Pertanyaan
+            </button>
+          </form>
+        </div>
+
+        <!-- STEP 2: PROMPT QUESTION -->
+        <div id="step-2" class="hidden glass-panel rounded-2xl p-6">
+          <h2 class="scramble-title font-display text-2xl sm:text-3xl font-bold text-[#F8FAFC] mb-2" data-text="Pertanyaan pemantik">
+            Pertanyaan pemantik
+          </h2>
+          <p id="questionText" class="text-base font-semibold text-[#E6C27A] leading-relaxed mb-5 mt-3"></p>
+          <div id="answerList" class="flex flex-col gap-3"></div>
+        </div>
+
+        <!-- STEP 3: CARD SPREAD -->
+        <div id="step-3" class="hidden glass-panel rounded-2xl p-6">
+          <h2 class="scramble-title font-display text-2xl sm:text-3xl font-bold text-[#F8FAFC] mb-2" data-text="Pilih satu kartu">
+            Pilih satu kartu
+          </h2>
+          <p class="text-sm text-[#CBD5E1] mb-5">
+            Ketuk kartu yang paling menarik perhatianmu saat ini.
+          </p>
+          <div id="spreadGrid" class="grid grid-cols-3 gap-3"></div>
+          <p id="spreadStatus" class="text-sm text-[#E6C27A] mt-4 text-center min-h-[20px]" aria-live="polite"></p>
+        </div>
+      </section>
+
+      <!-- RESULT & CUSTOMIZE VIEW -->
+      <section id="view-result" class="view-section max-w-md mx-auto px-4 pt-4 pb-16">
+        <div class="mb-5 flex items-center justify-between">
+          <button type="button" id="homeFromResultBtn" class="text-sm font-medium text-[#CBD5E1] hover:text-[#F8FAFC] px-2 py-2 tap-target">
+            Ke Beranda
+          </button>
+          <button type="button" id="redrawBtn" class="text-sm font-semibold text-[#E6C27A] hover:underline px-2 py-2 tap-target">
+            Tarik Ulang
+          </button>
+        </div>
+
+        <!-- Exportable 9:16 Card -->
+        <div id="exportCard" class="export-card skin-mystic mb-6">
+          <div class="flex items-end justify-between gap-2">
+            <div>
+              <p id="resDate" class="text-xs font-medium card-muted mb-2 leading-none"></p>
+              <div id="resOwner" class="flex items-center gap-1.5 text-sm font-bold leading-none"></div>
+            </div>
+            <div id="resSticker" class="w-8 h-8 flex items-end justify-center card-accent shrink-0" aria-hidden="true"></div>
+          </div>
+
+          <div class="flex flex-col items-center text-center my-auto py-4">
+            <p id="resRoman" class="text-xs font-semibold tracking-widest card-accent mb-7"></p>
+            <div id="resIcon" class="icon-frame w-24 h-24 rounded-full flex items-center justify-center mb-4"></div>
+            <h2 id="resName" class="font-display text-3xl font-bold leading-snug mb-3"></h2>
+            <p id="resKeyword" class="text-xs font-semibold uppercase tracking-wider card-accent mt-1 mb-5"></p>
+            <p id="resMessage" class="text-sm leading-relaxed card-muted max-w-[260px]"></p>
+          </div>
+
+          <div class="pt-4 border-t card-divider flex items-center justify-between text-xs">
+            <div>
+              <p class="card-muted">Warna hoki</p>
+              <div class="flex items-center gap-1.5 mt-1 font-semibold">
+                <span id="resColorDot" class="inline-block w-3.5 h-3.5 rounded-full border border-black/20"></span>
+                <span id="resColorLabel"></span>
+              </div>
+            </div>
+            <div class="text-right">
+              <p class="card-muted">Energi hari ini</p>
+              <p id="resEnergy" class="text-lg font-bold card-accent leading-none mt-1"></p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Control Panel -->
+        <div class="glass-panel rounded-2xl p-5">
+          <div class="mb-4">
+            <p class="text-xs font-semibold text-[#F8FAFC] mb-2.5">Tema kartu</p>
+            <div class="grid grid-cols-3 gap-2">
+              <button type="button" data-skin="skin-mystic" class="skin-btn border border-[#E6C27A] bg-[#E6C27A]/15 text-[#F8FAFC] text-xs font-semibold py-2.5 px-2 rounded-lg tap-target" aria-pressed="true">
+                Mystic Dark
+              </button>
+              <button type="button" data-skin="skin-pastel" class="skin-btn border border-[#F8FAFC]/20 text-[#CBD5E1] text-xs font-semibold py-2.5 px-2 rounded-lg tap-target" aria-pressed="false">
+                Dreamy Pastel
+              </button>
+              <button type="button" data-skin="skin-retro" class="skin-btn border border-[#F8FAFC]/20 text-[#CBD5E1] text-xs font-semibold py-2.5 px-2 rounded-lg tap-target" aria-pressed="false">
+                Retro Receipt
+              </button>
+            </div>
+          </div>
+
+          <div class="mb-5">
+            <p class="text-xs font-semibold text-[#F8FAFC] mb-2.5">Stiker sudut</p>
+            <div class="grid grid-cols-5 gap-2">
+              <button type="button" data-sticker="star" class="sticker-btn border border-[#E6C27A] bg-[#E6C27A]/15 text-[#F8FAFC] text-xs font-semibold py-2 rounded-lg tap-target" aria-pressed="true" aria-label="Stiker bintang">
+                Bintang
+              </button>
+              <button type="button" data-sticker="spark" class="sticker-btn border border-[#F8FAFC]/20 text-[#CBD5E1] text-xs font-semibold py-2 rounded-lg tap-target" aria-pressed="false" aria-label="Stiker kilau">
+                Kilau
+              </button>
+              <button type="button" data-sticker="cloud" class="sticker-btn border border-[#F8FAFC]/20 text-[#CBD5E1] text-xs font-semibold py-2 rounded-lg tap-target" aria-pressed="false" aria-label="Stiker awan">
+                Awan
+              </button>
+              <button type="button" data-sticker="heart" class="sticker-btn border border-[#F8FAFC]/20 text-[#CBD5E1] text-xs font-semibold py-2 rounded-lg tap-target" aria-pressed="false" aria-label="Stiker hati">
+                Hati
+              </button>
+              <button type="button" data-sticker="none" class="sticker-btn border border-[#F8FAFC]/20 text-[#CBD5E1] text-xs font-semibold py-2 rounded-lg tap-target" aria-pressed="false" aria-label="Tanpa stiker">
+                Kosong
+              </button>
+            </div>
+          </div>
+
+          <button type="button" id="downloadBtn" class="w-full bg-[#E6C27A] text-[#161108] font-bold py-3 rounded-lg tap-target hover:bg-[#f0cf8c] transition-colors">
+            Unduh Story PNG (9:16)
+          </button>
+          <p id="downloadStatus" class="text-xs text-center mt-2.5 text-[#CBD5E1] min-h-[16px]" aria-live="polite"></p>
+        </div>
+      </section>
+    </main>
+
+    <footer class="max-w-5xl w-full mx-auto px-5 py-6 border-t border-[#F8FAFC]/10 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-[#CBD5E1]">
+      <p>Kartu Harian untuk refleksi ringan dan hiburan harian.</p>
+      <p>Aman dan privat, semua berjalan langsung di perangkatmu.</p>
+    </footer>
+  </div>
+
+  <script>
+    const APPLE_EMOJI_BASE = "https://cdn.jsdelivr.net/npm/emoji-datasource-apple@15.1.2/img/apple/64";
+
+    const MOODS = [
+      { id: "calm", emoji: "😌", hex: "1f60c", label: "Tenang" },
+      { id: "happy", emoji: "😊", hex: "1f60a", label: "Senang" },
+      { id: "tired", emoji: "🥱", hex: "1f971", label: "Lelah" },
+      { id: "anxious", emoji: "😵‍💫", hex: "1f635-200d-1f4ab", label: "Overthinking" },
+      { id: "fired", emoji: "🔥", hex: "1f525", label: "Semangat" },
+      { id: "flat", emoji: "😐", hex: "1f610", label: "Biasa saja" },
+      { id: "sad", emoji: "🥺", hex: "1f97a", label: "Sendu" },
+      { id: "curious", emoji: "🤔", hex: "1f914", label: "Penasaran" }
+    ];
+
+    function appleEmojiImg(mood, size = 28) {
+      if (!mood) return "";
+      return `<img src="${APPLE_EMOJI_BASE}/${mood.hex}.png" alt="${mood.label}" width="${size}" height="${size}" crossorigin="anonymous" class="block object-contain shrink-0" style="width:${size}px;height:${size}px;">`;
+    }
+
+    const QUESTIONS = [
+      {
+        text: "Kalau hari ini jadi lagu, genrenya paling cocok apa?",
+        options: ["Pop santai buat jalan sore", "Lo-fi tenang biar fokus", "Indie galau yang hangat", "Upbeat penuh energi"]
+      },
+      {
+        text: "Hal kecil apa yang lagi kamu tunggu minggu ini?",
+        options: ["Tidur cukup tanpa alarm", "Makan makanan favorit", "Kabar baik yang tertunda", "Waktu sendiri tanpa gangguan"]
+      },
+      {
+        text: "Saat ini baterai sosial kamu ada di angka berapa?",
+        options: ["Penuh, siap ngobrol", "Cukup buat orang dekat", "Tipis, butuh hening", "Lowbat total"]
+      }
+    ];
+
+    const STICKERS = {
+      star: `<svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2l2.9 6.26L22 9.27l-5 4.87L18.18 21 12 17.27 5.82 21 7 14.14l-5-4.87 7.1-1.01L12 2z"/></svg>`,
+      spark: `<svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2L14.2 9.8L22 12L14.2 14.2L12 22L9.8 14.2L2 12L9.8 9.8L12 2Z"/></svg>`,
+      cloud: `<svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M17.5 19H7a4 4 0 01-.5-7.97A5.5 5.5 0 0117 9a3.5 3.5 0 01.5 10z"/></svg>`,
+      heart: `<svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 21s-7-4.53-9.5-9.03C.8 8.7 2.6 5 6.4 5c2.1 0 3.6 1.2 4.6 2.6C12 6.2 13.5 5 15.6 5c3.8 0 5.6 3.7 3.9 6.97C19 16.47 12 21 12 21z"/></svg>`,
+      none: ""
+    };
+
+    const TAROT_CARDS = [
+      { roman: "0", name: "The Fool", keyword: "New Beginnings", color: "Kuning Mentega", hex: "#FDE047", energy: 89, message: "Tidak apa-apa mulai dari nol hari ini. Langkah kecil yang berani sering membawa kejutan paling menyenangkan.", icon: `<path d="M12 3v18M5 12h14M8 7l4-4 4 4"/>` },
+      { roman: "I", name: "The Magician", keyword: "Main Character Energy", color: "Emas Hangat", hex: "#E6C27A", energy: 94, message: "Semua alat yang kamu butuhkan sebenarnya sudah ada di tanganmu. Berhenti ragu dan langsung eksekusi rencana kecilmu.", icon: `<path d="M12 3l3 6 6 3-6 3-3 6-3-6-6-3 6-3 3-6z"/>` },
+      { roman: "II", name: "The High Priestess", keyword: "Trust Your Gut", color: "Biru Malam", hex: "#60A5FA", energy: 82, message: "Intuisimu sedang tajam hari ini. Ambil jeda sebentar dari suara sekitar agar kamu bisa mendengar isi kepalamu sendiri.", icon: `<path d="M21 12.79A9 9 0 1111.21 3a7 7 0 009.79 9.79z"/>` },
+      { roman: "III", name: "The Empress", keyword: "Soft Growth", color: "Hijau Sage", hex: "#86EFAC", energy: 91, message: "Kamu tidak selalu harus produktif maksimal. Merawat diri dan menikmati proses pelan juga bagian penting dari bertumbuh.", icon: `<path d="M12 22V12M12 12C12 7 7 5 4 5c0 4 2 7 8 7zm0 0c0-5 5-7 8-7 0 4-2 7-8 7z"/>` },
+      { roman: "IV", name: "The Emperor", keyword: "Clear Boundaries", color: "Merah Bata", hex: "#F87171", energy: 85, message: "Hari ini cocok untuk merapikan prioritas. Menolak hal yang menguras energi bukan sikap egois, melainkan bentuk tanggung jawab.", icon: `<path d="M4 20h16M6 20V8l6-4 6 4v12M10 12h4"/>` },
+      { roman: "V", name: "The Hierophant", keyword: "Steady Routine", color: "Krem Pasir", hex: "#E7D5B8", energy: 78, message: "Rutinitas sederhana bisa menyelamatkan harimu. Kembali ke dasar dan selesaikan satu tugas utama dengan tenang.", icon: `<path d="M12 3v18M7 8h10M8 14h8M6 21h12"/>` },
+      { roman: "VI", name: "The Lovers", keyword: "Honest Connection", color: "Rose Muda", hex: "#FDA4AF", energy: 92, message: "Obrolan jujur hari ini akan mendekatkanmu dengan orang yang tepat. Pilih keputusan yang selaras dengan nilaimu.", icon: `<path d="M12 20s-7-4.4-9-8.6C1.5 8 3.6 5 7 5c2 0 3.7 1.1 5 2.8C13.3 6.1 15 5 17 5c3.4 0 5.5 3 4 6.4-2 4.2-9 8.6-9 8.6z"/>` },
+      { roman: "VII", name: "The Chariot", keyword: "Focused Momentum", color: "Biru Langit", hex: "#38BDF8", energy: 90, message: "Fokusmu mulai kembali utuh. Jangan terpancing distraksi kecil dan terus melaju ke target terdekatmu.", icon: `<path d="M5 17h14M6 17l2-7h8l2 7M9 10V6h6v4"/>` },
+      { roman: "VIII", name: "Strength", keyword: "Quiet Resilience", color: "Oranye Lembut", hex: "#FDBA74", energy: 88, message: "Kamu jauh lebih tangguh dari yang kamu kira. Hadapi tekanan hari ini dengan sabar karena suara tenang sering menang.", icon: `<path d="M7 12c0-2.5 2-4 4-4s3 1.5 3 4-1 4-3 4-4-1.5-4-4zm10 0c0-2.5-1.5-4-3.5-4S10 9.5 10 12s1.5 4 3.5 4S17 14.5 17 12z"/>` },
+      { roman: "IX", name: "The Hermit", keyword: "Solo Recharge", color: "Abu Perak", hex: "#CBD5E1", energy: 76, message: "Tidak masalah jika kamu ingin menghilang sebentar dari keramaian. Waktu sendiri akan mengembalikan kejernihan berpikirmu.", icon: `<path d="M12 3l4 6-4 12-4-12 4-6zM9 9h6"/>` },
+      { roman: "X", name: "Wheel of Fortune", keyword: "Good Plot Twist", color: "Emas Madu", hex: "#FBBF24", energy: 93, message: "Situasi yang terasa mandek mulai bergerak ke arah baru. Tetap terbuka pada kesempatan tak terduga hari ini.", icon: `<circle cx="12" cy="12" r="8"/><path d="M12 4v16M4 12h16M6.3 6.3l11.4 11.4M17.7 6.3L6.3 17.7"/>` },
+      { roman: "XI", name: "Justice", keyword: "Fair Balance", color: "Teal Tenang", hex: "#5EEAD4", energy: 83, message: "Usaha yang kamu tanam pelan-pelan mulai terlihat hasilnya. Bersikaplah adil juga kepada dirimu sendiri.", icon: `<path d="M12 3v18M5 8h14M6 8l-2 6h4l-2-6zm12 0l-2 6h4l-2-6zM8 21h8"/>` },
+      { roman: "XII", name: "The Hanged Man", keyword: "New Perspective", color: "Biru Es", hex: "#93C5FD", energy: 79, message: "Coba lihat masalah yang sama dari sudut berbeda. Kadang menunggu sebentar jauh lebih bijak daripada memaksa hasil.", icon: `<path d="M12 3v8M7 11h10M12 11l-4 9M12 11l4 9"/>` },
+      { roman: "XIII", name: "Death", keyword: "Fresh Chapter", color: "Ungu Plum", hex: "#C4B5FD", energy: 86, message: "Ini bukan akhir yang menakutkan, melainkan awal baru dan transformasi. Lepaskan kebiasaan lama yang sudah tidak cocok untukmu.", icon: `<path d="M5 12h14M13 6l6 6-6 6"/>` },
+      { roman: "XIV", name: "Temperance", keyword: "Easy Balance", color: "Hijau Mint", hex: "#6EE7B7", energy: 87, message: "Kunci harimu ada pada porsi yang pas. Gabungkan kerja fokus dengan istirahat singkat agar energimu tetap stabil.", icon: `<path d="M8 4h8l-3 7 3 9H8l3-9-3-7z"/>` },
+      { roman: "XV", name: "The Devil", keyword: "Rest From Overthinking", color: "Merah Marun", hex: "#FB7185", energy: 74, message: "Ini pengingat untuk istirahat dari overthinking. Tarik napas dalam dan sadari bahwa tidak semua skenario buruk akan terjadi.", icon: `<path d="M9 12a3 3 0 116 0v3a3 3 0 11-6 0v-3zM6 9l12 6"/>` },
+      { roman: "XVI", name: "The Tower", keyword: "Honest Reset", color: "Amber Terang", hex: "#F59E0B", energy: 80, message: "Rencana yang berubah mendadak bisa membuka jalan yang lebih jujur. Kamu tidak gagal, kamu sedang menyusun ulang fondasi.", icon: `<path d="M13 2L4 14h7l-1 8 9-12h-7l1-8z"/>` },
+      { roman: "XVII", name: "The Star", keyword: "Quiet Hope", color: "Biru Cerah", hex: "#7DD3FC", energy: 95, message: "Rasa lelah kemarin mulai terbayar dengan ketenangan baru. Percaya bahwa langkahmu sekarang menuju tempat yang baik.", icon: `<path d="M12 2l2.5 7.5L22 12l-7.5 2.5L12 22l-2.5-7.5L2 12l7.5-2.5L12 2z"/>` },
+      { roman: "XVIII", name: "The Moon", keyword: "Gentle Clarity", color: "Indigo Lembut", hex: "#A5B4FC", energy: 77, message: "Perasaan campur aduk hari ini sangat wajar. Tunda keputusan besar sampai pikiranmu benar-benar jernih besok pagi.", icon: `<path d="M20 14.5A8 8 0 119.5 4a6.5 6.5 0 0010.5 10.5z"/>` },
+      { roman: "XIX", name: "The Sun", keyword: "Pure Warmth", color: "Kuning Cerah", hex: "#FACC15", energy: 97, message: "Hari yang cerah untuk jadi dirimu sendiri tanpa banyak filter. Bagikan kebahagiaan kecilmu ke orang terdekat.", icon: `<circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M2 12h3M19 12h3M4.9 19.1L7 17M17 7l2.1-2.1"/>` },
+      { roman: "XX", name: "Judgement", keyword: "Self Credit", color: "Perak Hangat", hex: "#E2E8F0", energy: 89, message: "Berikan apresiasi pada diri sendiri atas semua hal yang berhasil kamu lewati. Kamu sudah berkembang jauh lebih baik.", icon: `<path d="M12 3v18M6 15l6 6 6-6M8 7l4-4 4 4"/>` },
+      { roman: "XXI", name: "The World", keyword: "Full Circle", color: "Zamrud Lembut", hex: "#34D399", energy: 96, message: "Satu fase penting mulai terasa utuh dan selesai. Nikmati rasa lega hari ini sebelum melangkah ke tantangan berikutnya.", icon: `<circle cx="12" cy="12" r="8"/><path d="M4 12h16M12 4a12 12 0 010 16M12 4a12 12 0 000 16"/>` }
+    ];
+
+    const state = {
+      nickname: "",
+      mood: null,
+      question: QUESTIONS[0],
+      answer: "",
+      chosenCard: null,
+      skin: "skin-mystic",
+      sticker: "star",
+      reducedMotion: window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    };
+
+    const views = {
+      landing: document.getElementById("view-landing"),
+      flow: document.getElementById("view-flow"),
+      result: document.getElementById("view-result")
+    };
+
+    const stepPanels = {
+      1: document.getElementById("step-1"),
+      2: document.getElementById("step-2"),
+      3: document.getElementById("step-3")
+    };
+
+    let currentStep = 1;
+
+    function showView(name) {
+      Object.values(views).forEach(el => el.classList.remove("active"));
+      views[name].classList.add("active");
+      window.scrollTo({ top: 0, behavior: state.reducedMotion ? "auto" : "smooth" });
+    }
+
+    function showStep(step) {
+      currentStep = step;
+      Object.values(stepPanels).forEach(el => el.classList.add("hidden"));
+      stepPanels[step].classList.remove("hidden");
+      document.getElementById("stepIndicator").textContent = `Langkah ${step} dari 3`;
+      const heading = stepPanels[step].querySelector(".scramble-title");
+      if (heading) scrambleText(heading);
+    }
+
+    function renderMoods() {
+      const grid = document.getElementById("moodGrid");
+      grid.innerHTML = "";
+      MOODS.forEach(m => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "mood-btn flex flex-col items-center justify-center py-2.5 px-1 rounded-xl border border-[#F8FAFC]/20 bg-[#0D0B18]/70 text-[#F8FAFC] tap-target transition-colors";
+        btn.setAttribute("aria-pressed", "false");
+        btn.setAttribute("aria-label", m.label);
+        btn.innerHTML = `${appleEmojiImg(m, 30)}<span class="text-[11px] text-[#CBD5E1] mt-1">${m.label}</span>`;
+        btn.addEventListener("click", () => {
+          state.mood = m;
+          document.getElementById("moodError").classList.add("hidden");
+          grid.querySelectorAll(".mood-btn").forEach(b => {
+            b.setAttribute("aria-pressed", "false");
+            b.classList.remove("border-[#E6C27A]", "bg-[#E6C27A]/15");
+            b.classList.add("border-[#F8FAFC]/20");
+          });
+          btn.setAttribute("aria-pressed", "true");
+          btn.classList.remove("border-[#F8FAFC]/20");
+          btn.classList.add("border-[#E6C27A]", "bg-[#E6C27A]/15");
+        });
+        grid.appendChild(btn);
+      });
+    }
+
+    function setupQuestion() {
+      const q = QUESTIONS[Math.floor(Math.random() * QUESTIONS.length)];
+      state.question = q;
+      document.getElementById("questionText").textContent = q.text;
+      const list = document.getElementById("answerList");
+      list.innerHTML = "";
+      q.options.forEach(opt => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "w-full text-left px-4 py-3.5 rounded-xl border border-[#F8FAFC]/20 bg-[#0D0B18]/75 text-sm font-medium text-[#F8FAFC] tap-target hover:border-[#E6C27A] transition-colors";
+        btn.textContent = opt;
+        btn.addEventListener("click", () => {
+          state.answer = opt;
+          buildSpread();
+          showStep(3);
+        });
+        list.appendChild(btn);
+      });
+    }
+
+    function dailyCardIndex(name, moodId) {
+      const today = new Date().toISOString().slice(0, 10);
+      const seedStr = `${name.trim().toLowerCase()}-${moodId}-${today}`;
+      let hash = 0;
+      for (let i = 0; i < seedStr.length; i++) {
+        hash = (hash * 31 + seedStr.charCodeAt(i)) >>> 0;
+      }
+      return hash % TAROT_CARDS.length;
+    }
+
+    function buildSpread(forceRandom = false) {
+      const grid = document.getElementById("spreadGrid");
+      const status = document.getElementById("spreadStatus");
+      grid.innerHTML = "";
+      status.textContent = "";
+      let locked = false;
+
+      const selectedIndex = forceRandom
+        ? Math.floor(Math.random() * TAROT_CARDS.length)
+        : dailyCardIndex(state.nickname, state.mood ? state.mood.id : "calm");
+      const pickedCard = TAROT_CARDS[selectedIndex];
+
+      for (let i = 0; i < 6; i++) {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "tarot-slot focus-visible:outline-2 focus-visible:outline-[#E6C27A] rounded-xl tap-target";
+        btn.setAttribute("aria-label", `Pilih kartu nomor ${i + 1}`);
+
+        btn.innerHTML = `
+          <div class="tarot-inner">
+            <div class="tarot-face tarot-back">
+              <span class="text-xs font-semibold opacity-80">${i + 1}</span>
+              <svg class="mt-2" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+                <path d="M12 3l2.2 6.8L21 12l-6.8 2.2L12 21l-2.2-6.8L3 12l6.8-2.2L12 3z"/>
+              </svg>
+            </div>
+            <div class="tarot-face tarot-front">
+              <span class="text-[10px] font-semibold text-[#E6C27A]">${pickedCard.roman}</span>
+              <span class="font-display text-sm font-bold leading-tight mt-1">${pickedCard.name}</span>
+            </div>
+          </div>
+        `;
+
+        btn.addEventListener("click", () => {
+          if (locked) return;
+          locked = true;
+          state.chosenCard = pickedCard;
+          btn.querySelector(".tarot-inner").classList.add("flipped");
+          status.textContent = `Kamu membuka ${pickedCard.name}. Menyiapkan kartu harianmu...`;
+          setTimeout(() => {
+            renderResult();
+            showView("result");
+          }, state.reducedMotion ? 80 : 750);
+        });
+
+        grid.appendChild(btn);
+      }
+    }
+
+    function renderResult() {
+      const card = state.chosenCard;
+      if (!card) return;
+      const now = new Date();
+      const dateLabel = now.toLocaleDateString("id-ID", { day: "numeric", month: "long", year: "numeric" });
+
+      document.getElementById("resDate").textContent = dateLabel;
+
+      const ownerEl = document.getElementById("resOwner");
+      ownerEl.innerHTML = "";
+      const nameSpan = document.createElement("span");
+      nameSpan.id = "resOwnerText";
+      nameSpan.textContent = state.nickname;
+      ownerEl.appendChild(nameSpan);
+      if (state.mood) {
+        const emojiWrap = document.createElement("span");
+        emojiWrap.id = "resOwnerEmoji";
+        emojiWrap.className = "inline-flex items-center justify-center shrink-0";
+        emojiWrap.innerHTML = appleEmojiImg(state.mood, 18);
+        ownerEl.appendChild(emojiWrap);
+      }
+
+      document.getElementById("resRoman").textContent = `ARCANA ${card.roman}`;
+      document.getElementById("resName").textContent = card.name;
+      document.getElementById("resKeyword").textContent = card.keyword;
+      document.getElementById("resMessage").textContent = card.message;
+      document.getElementById("resColorDot").style.backgroundColor = card.hex;
+      document.getElementById("resColorLabel").textContent = `${card.color} (${card.hex})`;
+      document.getElementById("resEnergy").textContent = `${card.energy}%`;
+      document.getElementById("resIcon").innerHTML = `<svg width="46" height="46" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${card.icon}</svg>`;
+      document.getElementById("resSticker").innerHTML = STICKERS[state.sticker] || "";
+      document.getElementById("downloadStatus").textContent = "";
+    }
+
+    function applySkin(skinClass) {
+      state.skin = skinClass;
+      const el = document.getElementById("exportCard");
+      el.classList.remove("skin-mystic", "skin-pastel", "skin-retro");
+      el.classList.add(skinClass);
+      document.querySelectorAll(".skin-btn").forEach(btn => {
+        const active = btn.dataset.skin === skinClass;
+        btn.setAttribute("aria-pressed", String(active));
+        btn.classList.toggle("border-[#E6C27A]", active);
+        btn.classList.toggle("bg-[#E6C27A]/15", active);
+        btn.classList.toggle("text-[#F8FAFC]", active);
+        btn.classList.toggle("border-[#F8FAFC]/20", !active);
+        btn.classList.toggle("text-[#CBD5E1]", !active);
+      });
+    }
+
+    function applySticker(stickerKey) {
+      state.sticker = stickerKey;
+      document.getElementById("resSticker").innerHTML = STICKERS[stickerKey] || "";
+      document.querySelectorAll(".sticker-btn").forEach(btn => {
+        const active = btn.dataset.sticker === stickerKey;
+        btn.setAttribute("aria-pressed", String(active));
+        btn.classList.toggle("border-[#E6C27A]", active);
+        btn.classList.toggle("bg-[#E6C27A]/15", active);
+        btn.classList.toggle("text-[#F8FAFC]", active);
+        btn.classList.toggle("border-[#F8FAFC]/20", !active);
+        btn.classList.toggle("text-[#CBD5E1]", !active);
+      });
+    }
+
+    function initSplitTextHero() {
+      const hero = document.getElementById("heroTitle");
+      if (!hero || state.reducedMotion || typeof gsap === "undefined") return;
+      const original = hero.textContent.trim();
+      const words = original.split(" ");
+      hero.innerHTML = "";
+      words.forEach((word, wIdx) => {
+        const wordWrap = document.createElement("span");
+        wordWrap.style.display = "inline-block";
+        wordWrap.style.whiteSpace = "nowrap";
+        for (const ch of word) {
+          const span = document.createElement("span");
+          span.className = "split-char";
+          span.textContent = ch;
+          wordWrap.appendChild(span);
+        }
+        hero.appendChild(wordWrap);
+        if (wIdx < words.length - 1) {
+          hero.appendChild(document.createTextNode(" "));
+        }
+      });
+
+      gsap.from(".split-char", {
+        y: 24,
+        opacity: 0,
+        duration: 0.55,
+        ease: "power3.out",
+        stagger: 0.018
+      });
+    }
+
+    const SCRAMBLE_CHARS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+    function scrambleText(el) {
+      const target = el.dataset.text || el.textContent.trim();
+      if (state.reducedMotion) {
+        el.textContent = target;
+        return;
+      }
+      let frame = 0;
+      const total = Math.max(12, target.length);
+      clearInterval(el._scrambleTimer);
+      el._scrambleTimer = setInterval(() => {
+        frame++;
+        const resolved = Math.floor((frame / total) * target.length);
+        let out = "";
+        for (let i = 0; i < target.length; i++) {
+          if (target[i] === " " || i < resolved) {
+            out += target[i];
+          } else {
+            out += SCRAMBLE_CHARS[Math.floor(Math.random() * SCRAMBLE_CHARS.length)];
+          }
+        }
+        el.textContent = out;
+        if (frame >= total) {
+          clearInterval(el._scrambleTimer);
+          el.textContent = target;
+        }
+      }, 24);
+    }
+
+    function initScrollScramble() {
+      const titles = document.querySelectorAll("#view-landing .scramble-title");
+      if (typeof gsap !== "undefined" && typeof ScrollTrigger !== "undefined" && !state.reducedMotion) {
+        gsap.registerPlugin(ScrollTrigger);
+        titles.forEach(el => {
+          ScrollTrigger.create({
+            trigger: el,
+            start: "top 85%",
+            once: true,
+            onEnter: () => scrambleText(el)
+          });
+        });
+      }
+    }
+
+    function startFlow() {
+      showView("flow");
+      showStep(1);
+    }
+
+    document.getElementById("heroStartBtn").addEventListener("click", startFlow);
+    document.getElementById("navStartBtn").addEventListener("click", startFlow);
+    document.getElementById("bentoStartBtn").addEventListener("click", startFlow);
+
+    document.getElementById("brandHome").addEventListener("click", e => {
+      e.preventDefault();
+      showView("landing");
+    });
+
+    document.getElementById("homeFromResultBtn").addEventListener("click", () => {
+      showView("landing");
+    });
+
+    document.getElementById("backBtn").addEventListener("click", () => {
+      if (currentStep > 1) {
+        showStep(currentStep - 1);
+      } else {
+        showView("landing");
+      }
+    });
+
+    document.getElementById("personalForm").addEventListener("submit", e => {
+      e.preventDefault();
+      const input = document.getElementById("nicknameInput");
+      const nameVal = input.value.trim();
+      const nameErr = document.getElementById("nameError");
+      const moodErr = document.getElementById("moodError");
+
+      let valid = true;
+      if (!nameVal) {
+        nameErr.classList.remove("hidden");
+        valid = false;
+      } else {
+        nameErr.classList.add("hidden");
+      }
+
+      if (!state.mood) {
+        moodErr.classList.remove("hidden");
+        valid = false;
+      } else {
+        moodErr.classList.add("hidden");
+      }
+
+      if (!valid) return;
+      state.nickname = nameVal;
+      setupQuestion();
+      showStep(2);
+    });
+
+    document.getElementById("redrawBtn").addEventListener("click", () => {
+      buildSpread(true);
+      showView("flow");
+      showStep(3);
+    });
+
+    document.querySelectorAll(".skin-btn").forEach(btn => {
+      btn.addEventListener("click", () => applySkin(btn.dataset.skin));
+    });
+
+    document.querySelectorAll(".sticker-btn").forEach(btn => {
+      btn.addEventListener("click", () => applySticker(btn.dataset.sticker));
+    });
+
+    document.getElementById("downloadBtn").addEventListener("click", async function () {
+      const status = document.getElementById("downloadStatus");
+      if (typeof html2canvas === "undefined") {
+        status.textContent = "Library gambar belum siap. Muat ulang halaman lalu coba lagi.";
+        return;
+      }
+      this.disabled = true;
+      status.textContent = "Sedang menyiapkan gambar Story 9:16...";
+      try {
+        const cardEl = document.getElementById("exportCard");
+        const canvas = await html2canvas(cardEl, {
+          scale: 3,
+          backgroundColor: null,
+          useCORS: true,
+          onclone: function (clonedDoc) {
+            const clonedCard = clonedDoc.getElementById("exportCard");
+            if (!clonedCard) return;
+
+            const ownerEmoji = clonedCard.querySelector("#resOwnerEmoji");
+            if (ownerEmoji) {
+              ownerEmoji.style.position = "relative";
+              ownerEmoji.style.top = "7px";
+            }
+
+            const resSticker = clonedCard.querySelector("#resSticker");
+            if (resSticker) {
+              resSticker.style.position = "relative";
+              resSticker.style.top = "2px";
+            }
+
+            const dots = clonedCard.querySelectorAll(".rounded-full");
+            dots.forEach(function (dot) {
+              const rect = dot.getBoundingClientRect();
+              if (rect.width > 0 && rect.width <= 24 && rect.height > 0 && rect.height <= 24) {
+                dot.style.position = "relative";
+                dot.style.top = "7px";
+                dot.style.display = "inline-block";
+                dot.style.verticalAlign = "middle";
+              }
+            });
+          }
+        });
+        const link = document.createElement("a");
+        const safeName = (state.nickname || "kartu").toLowerCase().replace(/[^a-z0-9]/g, "-");
+        link.download = `vibepull-${safeName}-story.png`;
+        link.href = canvas.toDataURL("image/png");
+        link.click();
+        status.textContent = "Gambar berhasil diunduh.";
+      } catch (err) {
+        status.textContent = "Gagal membuat gambar. Coba lagi beberapa saat.";
+      } finally {
+        this.disabled = false;
+      }
+    });
+
+    window.addEventListener("DOMContentLoaded", () => {
+      renderMoods();
+      initSplitTextHero();
+      initScrollScramble();
+    });
+  </script>
+</body>
+</html>
